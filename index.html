@@ -7966,8 +7966,16 @@ if(!reduced){
   }
   function start(){
     if(loading)return;loading=true;box.hidden=false;setHint("初始化手势引擎…");
-    var base="https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/";
-    loadScript(base+"hands.js").then(function(){
+    var bases=["https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/",
+               "https://unpkg.com/@mediapipe/hands@0.4.1675469240/",
+               "https://fastly.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/"];
+    var base=bases[0];
+    function tryLoad(i){
+      if(i>=bases.length)return Promise.reject(new Error("cdn"));
+      base=bases[i];
+      return loadScript(base+"hands.js").catch(function(){return tryLoad(i+1)});
+    }
+    tryLoad(0).then(function(){
       hands=new Hands({locateFile:function(f){return base+f}});
       hands.setOptions({maxNumHands:1,modelComplexity:0,minDetectionConfidence:0.65,minTrackingConfidence:0.55});
       hands.onResults(onResults);
@@ -7987,14 +7995,30 @@ if(!reduced){
         busy=true;lastSend=now;
         hands.send({image:video}).then(function(){busy=false},function(){busy=false});
       })();
-    }).catch(function(){
+    }).catch(function(err){
       loading=false;box.hidden=true;
-      showStatus("手势启动失败：请允许摄像头，或检查网络后重试");
+      var msg="手势启动失败，请重试";
+      if(err&&err.name==="NotAllowedError")msg="摄像头被拒绝：请在浏览器设置里允许摄像头；微信内打开请改用 Safari/Chrome 打开链接";
+      else if(err&&err.name==="NotFoundError")msg="没找到摄像头";
+      else if(err&&err.message==="cdn")msg="手势模型下载失败：网络较慢，稍后再试";
+      else if(!window.isSecureContext)msg="当前不是安全链接，摄像头不可用，请用 https 链接打开";
+      showStatus(msg);
     });
   }
+  window.__gestureBound=true;
   btn.addEventListener("click",function(){on?stop():start()});
 })();
 })();
+</script>
+<script>
+setTimeout(function(){
+  if(window.__gestureBound)return;
+  var b=document.getElementById("gestureBtn"),s=document.getElementById("status");
+  if(b)b.addEventListener("click",function(){
+    if(s){s.textContent="当前浏览器不支持 3D/手势，请用 Safari 或 Chrome 打开链接";s.classList.add("show");
+      setTimeout(function(){s.classList.remove("show")},4200);}
+  });
+},3500);
 </script>
 </body>
 </html>
