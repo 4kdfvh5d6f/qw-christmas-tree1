@@ -7782,9 +7782,9 @@ function frame(){
     }
   }
 
-  gather+=(gatherTarget-gather)*Math.min(1,stepDt*2.3);
+  gather+=(gatherTarget-gather)*Math.min(1,stepDt*3.2);
   if(Math.abs(gatherTarget-gather)<0.001)gather=gatherTarget;
-  scatter+=(scatterTarget-scatter)*Math.min(1,stepDt*2.2);
+  scatter+=(scatterTarget-scatter)*Math.min(1,stepDt*3.4);
   if(Math.abs(scatterTarget-scatter)<0.001)scatter=scatterTarget;
   treeMat.uniforms.uGather.value=gather;
   treeMat.uniforms.uScatter.value=scatter;
@@ -7957,7 +7957,7 @@ if(!reduced){
     /* fist / palm must hold 650ms, switches at most every 1.4s: no flicker */
     var g=upCount===0?"fist":(upCount>=4?"palm":"");
     if(g!==candidate){candidate=g;candidateSince=now}
-    if(g&&now-candidateSince>650&&now-lastSwitch>1400){
+    if(g&&now-candidateSince>260&&now-lastSwitch>700){
       if(g==="fist"&&scatterTarget>0.5){setScatter(false);lastSwitch=now;window.__gestureRotTarget=null;lastHandX=null;velY=0;setHint("✊ 握拳 · 聚合成树")}
       else if(g==="palm"&&scatterTarget<0.5){setScatter(true);lastSwitch=now;window.__gestureRotTarget=null;lastHandX=null;velY=0;setHint("🖐 张掌 · 星云散开看照片")}
     }
@@ -8001,7 +8001,7 @@ if(!reduced){
         if(!on)return;
         rafId=requestAnimationFrame(loop);
         var now=performance.now();
-        if(busy||video.readyState<2||now-lastSend<55)return; /* ~12fps, keeps particles smooth */
+        if(busy||video.readyState<2||now-lastSend<40)return; /* ~12fps, keeps particles smooth */
         busy=true;lastSend=now;
         hands.send({image:video}).then(function(){busy=false},function(){busy=false});
       })();
