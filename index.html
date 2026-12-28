@@ -62,9 +62,14 @@
     left:clamp(20px,7vw,120px);top:21%;
     animation:fadeUp 1.8s cubic-bezier(.2,.8,.2,1) both .55s}
   @keyframes fadeUp{from{opacity:0;transform:translateY(16px);filter:blur(6px)}to{opacity:1;transform:none;filter:none}}
-  .script{margin:0;font-family:"Snell Roundhand","Apple Chancery","Segoe Script","Brush Script MT","Comic Sans MS",cursive;font-weight:400;white-space:nowrap;
-    font-size:clamp(40px,4.6vw,66px);line-height:1.05;color:#fffaf0;
-    text-shadow:0 0 16px rgba(255,240,200,.55),0 0 44px rgba(243,216,148,.35),0 4px 26px rgba(0,0,0,.6)}
+  .script{margin:0;padding:.18em .22em .3em .08em;font-family:"Snell Roundhand","Apple Chancery","Segoe Script","Brush Script MT",cursive;font-weight:400;
+    font-size:clamp(52px,5.6vw,84px);line-height:1.18;letter-spacing:.01em;transform:rotate(-4deg);transform-origin:left center;
+    background:linear-gradient(100deg,#fffdf4 5%,#f7e3ac 38%,#ffffff 58%,#eecf8a 82%,#fff6da);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    filter:drop-shadow(0 0 14px rgba(255,238,190,.45)) drop-shadow(0 3px 18px rgba(0,0,0,.65))}
+  .script .line2{display:block;margin-left:.85em}
+  .script-rule{margin:2px 0 0 14px;color:rgba(243,216,148,.9);font-size:13px;letter-spacing:.55em;
+    text-shadow:0 0 12px rgba(243,216,148,.7)}
 
   /* ---------- right handwritten letter ---------- */
   .letter{position:fixed;z-index:9;pointer-events:none;
@@ -178,8 +183,8 @@
     .brand .zh{font-size:17px;letter-spacing:.2em}
     .top-actions{gap:7px;right:12px}
     .chip{padding:0 11px;font-size:12.5px}
-    .script-wrap{left:20px;top:104px}
-    .script{font-size:clamp(38px,11vw,52px)}
+    .script-wrap{left:14px;top:96px}
+    .script{font-size:clamp(44px,13.5vw,58px)}
     .letter{right:auto;left:22px;top:auto;max-width:78vw;
       bottom:calc(max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)) + 198px)}
     .letter .to{font-size:20px;margin-bottom:6px}
@@ -217,7 +222,7 @@
   </button>
 </div>
 
-<div class="script-wrap" aria-hidden="true"><p class="script">Merry Christmas</p></div>
+<div class="script-wrap" aria-hidden="true"><p class="script">Merry<span class="line2">Christmas</span></p><p class="script-rule">✦ ✦ ✦</p></div>
 
 <div class="letter" aria-label="圣诞祝福">
   <p class="to" id="letterTo"></p>
