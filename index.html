@@ -7901,7 +7901,7 @@ if(!reduced){
   if(!btn||!box||!video)return;
   var on=false,loading=false,hands=null,stream=null,rafId=0;
   var pinchHeld=false,pinchSince=0,lastHandX=null;
-  var candidate="",candidateSince=0,lastSwitch=0;
+  var candidate="",candidateSince=0,lastSwitch=0,openSince=0;
   var seqStep=0,seqAt=0,lastCount=-1,countSince=0;
   var HINT="✊聚树 🖐星云 🤏抓照 👋旋转 · 3→2→1烟花";
   function setHint(t){if(hint)hint.textContent=t}
@@ -7923,10 +7923,11 @@ if(!reduced){
     /* pinch only counts when middle+ring stay up, so a fist never opens a photo */
     var pinch=pinchD<0.04&&ups[1]&&ups[2];
     var palmX=1-lm[9].x,palmSize=Math.hypot(lm[0].x-lm[9].x,lm[0].y-lm[9].y);
-    if(lastHandX!==null&&upCount>=4&&!pinch){
+    if(upCount>=4&&!pinch){if(!openSince)openSince=now}else openSince=0;
+    if(lastHandX!==null&&upCount>=4&&!pinch&&openSince&&now-openSince>250){
       if(window.__gestureRotTarget==null)window.__gestureRotTarget=rotY;
       var dx=palmX-lastHandX;
-      if(Math.abs(dx)>0.004)window.__gestureRotTarget+=dx*2.2;
+      if(Math.abs(dx)>0.004)window.__gestureRotTarget+=clamp(dx*2.2,-0.035,0.035);
       velY=0;
       camZTarget=clamp(baseCamZ+(0.16-palmSize)*20,baseCamZ-4.2,baseCamZ+4.5);
     }
