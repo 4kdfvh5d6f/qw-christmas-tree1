@@ -7984,13 +7984,14 @@ if(!reduced){
       base=bases[i];
       return loadScript(base+"hands.js").catch(function(){return tryLoad(i+1)});
     }
-    tryLoad(0).then(function(){
+    navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:320,height:240},audio:false})
+    .then(function(s){
+      stream=s;video.srcObject=s;setHint("摄像头已开，加载手势模型…");
+      return video.play();
+    }).then(function(){return tryLoad(0)}).then(function(){
       hands=new Hands({locateFile:function(f){return base+f}});
       hands.setOptions({maxNumHands:1,modelComplexity:0,minDetectionConfidence:0.65,minTrackingConfidence:0.55});
       hands.onResults(onResults);
-      return navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:320,height:240},audio:false});
-    }).then(function(s){
-      stream=s;video.srcObject=s;return video.play();
     }).then(function(){
       loading=false;on=true;btn.setAttribute("aria-pressed","true");
       setHint("等待手势… "+HINT);
@@ -8006,6 +8007,7 @@ if(!reduced){
       })();
     }).catch(function(err){
       loading=false;box.hidden=true;
+      if(stream){stream.getTracks().forEach(function(t){t.stop()});stream=null}
       var msg="手势启动失败，请重试";
       if(err&&err.name==="NotAllowedError")msg="摄像头被拒绝：请在浏览器设置里允许摄像头；微信内打开请改用 Safari/Chrome 打开链接";
       else if(err&&err.name==="NotFoundError")msg="没找到摄像头";
