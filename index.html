@@ -7923,12 +7923,15 @@ if(!reduced){
     /* pinch only counts when middle+ring stay up, so a fist never opens a photo */
     var pinch=pinchD<0.04&&ups[1]&&ups[2];
     var palmX=1-lm[9].x,palmSize=Math.hypot(lm[0].x-lm[9].x,lm[0].y-lm[9].y);
-    if(lastHandX!==null&&upCount>=3&&!pinch){
+    if(lastHandX!==null&&upCount>=4&&!pinch){
       if(window.__gestureRotTarget==null)window.__gestureRotTarget=rotY;
-      window.__gestureRotTarget+=(palmX-lastHandX)*2.2;velY=0;
+      var dx=palmX-lastHandX;
+      if(Math.abs(dx)>0.004)window.__gestureRotTarget+=dx*2.2;
+      velY=0;
       camZTarget=clamp(baseCamZ+(0.16-palmSize)*20,baseCamZ-4.2,baseCamZ+4.5);
     }
-    lastHandX=upCount>=3?palmX:null;
+    lastHandX=upCount>=4?palmX:null;
+    if(upCount<4)window.__gestureRotTarget=null;
     /* pinch must hold 300ms before grabbing, release closes */
     if(pinch){
       if(!pinchSince)pinchSince=now;
