@@ -110,6 +110,12 @@
     opacity:0;transition:opacity .5s}
   .status.show{opacity:1}
 
+
+  .gesture-box{position:fixed;z-index:15;right:14px;bottom:calc(max(env(safe-area-inset-bottom,0px),0px) + 86px);
+    width:132px;padding:6px;border-radius:16px;background:var(--glass);border:1px solid var(--glass-line);
+    backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);text-align:center}
+  .gesture-box video{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:11px;transform:scaleX(-1);background:#000}
+  .gesture-box p{margin:5px 2px 3px;font-size:11.5px;line-height:1.45;color:var(--ink);letter-spacing:.04em}
   /* ---------- settings toolbar ---------- */
   .toolbar{position:fixed;z-index:14;left:50%;
     bottom:calc(max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)) + 18px);
@@ -259,6 +265,7 @@
     </select>
   </label>
   <button class="tool" id="photoBtn" type="button" title="把照片挂上树 (G)">照片</button>
+  <button class="tool" id="gestureBtn" type="button" aria-pressed="false" title="摄像头手势控制">手势</button>
   <button class="tool" id="blessingBtn" type="button">祝福</button>
   <button class="tool" id="nextSongBtn" type="button" title="切换曲目 (N)">切歌</button>
   <button class="tool" id="resetBtn" type="button" title="重置视角 (R)">重置</button>
@@ -268,6 +275,10 @@
   <span class="save-note">设置与照片会自动保存在本机浏览器</span>
 </nav>
 <input type="file" id="fileInput" accept="image/*" multiple hidden />
+<div class="gesture-box" id="gestureBox" hidden>
+  <video id="gestureVideo" playsinline muted></video>
+  <p id="gestureHint">准备中…</p>
+</div>
 
 <div class="panel" id="blessingPanel" hidden role="dialog" aria-modal="true" aria-label="编辑祝福文字">
   <h2>编辑冬日祝福</h2>
@@ -6838,6 +6849,10 @@ function addCard(texture,idx,url){
   mesh.lookAt(Math.cos(a)*(r+3),coneY(t)+0.55,Math.sin(a)*(r+3));
   mesh.rotateZ(rand(-0.08,0.08));
   mesh.renderOrder=3;mesh.userData.url=url;
+  mesh.userData.treePos=mesh.position.clone();
+  mesh.userData.treeQuat=mesh.quaternion.clone();
+  var ga=idx*2.39996,gr=3.1+(idx%3)*0.95;
+  mesh.userData.scatterPos=new THREE.Vector3(Math.cos(ga)*gr,-2.3+(idx%5)*1.18,Math.sin(ga)*gr*0.72);
   cardGroup.add(mesh);cardMeshes.push(mesh);
 }
 
@@ -7799,10 +7814,19 @@ function frame(){
   groundGlow.material.opacity=0.17*(1-scatter*0.4);
 
   var solid=clamp(form*1.7,0,1);
+  var cardVis=clamp(solid+scatter,0,1);
   cardMeshes.forEach(function(m,i){
-    m.material.opacity=solid;
-    m.visible=solid>0.02;
-    m.position.y+=Math.sin(elapsed*1.3+i*1.7)*0.0006;
+    m.material.opacity=cardVis;
+    m.visible=cardVis>0.02;
+    if(m.userData.treePos){
+      var e=scatter*scatter*(3-2*scatter);
+      m.position.lerpVectors(m.userData.treePos,m.userData.scatterPos,e);
+      m.position.y+=Math.sin(elapsed*1.3+i*1.7)*0.045*(0.25+scatter);
+      var cs=1+scatter*1.05;
+      m.scale.set(cs,cs,1);
+      if(scatter>0.03)m.lookAt(camera.position);
+      else m.quaternion.copy(m.userData.treeQuat);
+    }
   });
   baubleGroup.visible=solid>0.02;
   baubleGroup.scale.setScalar(0.55+solid*0.45);
@@ -7864,6 +7888,80 @@ if(!reduced){
     spawnMeteor(true);
   },2100);
 }
+
+/* ================= gesture control (MediaPipe Hands, local only) ================= */
+(function(){
+  var btn=document.getElementById("gestureBtn"),box=document.getElementById("gestureBox"),
+      video=document.getElementById("gestureVideo"),hint=document.getElementById("gestureHint");
+  if(!btn||!box||!video)return;
+  var on=false,loading=false,hands=null,stream=null,rafId=0,lastPinch=false,lastGesture="",lastHandX=null;
+  function setHint(t){if(hint)hint.textContent=t}
+  function loadScript(src){return new Promise(function(res,rej){
+    var s=document.createElement("script");s.src=src;s.onload=res;s.onerror=rej;document.head.appendChild(s);});}
+  function fingerUp(lm,tip,pip){return lm[tip].y<lm[pip].y-0.02}
+  function onResults(r){
+    if(!on)return;
+    var lm=r.multiHandLandmarks&&r.multiHandLandmarks[0];
+    if(!lm){setHint("等待手势… ✊聚树 🖐星云 🤏抓照");lastHandX=null;return}
+    var ups=[fingerUp(lm,8,6),fingerUp(lm,12,10),fingerUp(lm,16,14),fingerUp(lm,20,18)];
+    var upCount=ups.filter(Boolean).length;
+    var pinchD=Math.hypot(lm[4].x-lm[8].x,lm[4].y-lm[8].y);
+    var pinch=pinchD<0.045;
+    var palmX=1-lm[9].x,palmSize=Math.hypot(lm[0].x-lm[9].x,lm[0].y-lm[9].y);
+    if(lastHandX!==null&&upCount>=3&&!pinch){
+      rotY+=(palmX-lastHandX)*2.4;velY=0;
+      camZTarget=clamp(baseCamZ+(0.16-palmSize)*22,baseCamZ-4.2,baseCamZ+4.5);
+    }
+    lastHandX=palmX;
+    if(pinch&&!lastPinch){
+      if(cardMeshes.length){
+        var best=0,bz=-1e9,v=new THREE.Vector3();
+        cardMeshes.forEach(function(m,i){m.getWorldPosition(v);if(v.z>bz){bz=v.z;best=i}});
+        openViewer(best);setHint("🤏 捏合 · 查看照片，松手放回");
+      }
+    }else if(!pinch&&lastPinch){
+      closeViewer();setHint("等待手势… ✊聚树 🖐星云 🤏抓照");
+    }
+    lastPinch=pinch;
+    if(pinch)return;
+    if(upCount===0&&lastGesture!=="fist"){lastGesture="fist";if(scatterTarget>0.5)setScatter(false);setHint("✊ 握拳 · 聚合成树")}
+    else if(upCount>=4&&lastGesture!=="palm"){lastGesture="palm";if(scatterTarget<0.5)setScatter(true);setHint("🖐 张掌 · 星云散开看照片")}
+    else if(upCount>0&&upCount<4)lastGesture="";
+  }
+  function stop(){
+    on=false;cancelAnimationFrame(rafId);
+    if(stream){stream.getTracks().forEach(function(t){t.stop()});stream=null}
+    box.hidden=true;btn.setAttribute("aria-pressed","false");closeViewer();
+    showStatus("手势控制已关闭");
+  }
+  function start(){
+    if(loading)return;loading=true;box.hidden=false;setHint("初始化手势引擎…");
+    var base="https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/";
+    loadScript(base+"hands.js").then(function(){
+      hands=new Hands({locateFile:function(f){return base+f}});
+      hands.setOptions({maxNumHands:1,modelComplexity:0,minDetectionConfidence:0.6,minTrackingConfidence:0.5});
+      hands.onResults(onResults);
+      return navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:480,height:360},audio:false});
+    }).then(function(s){
+      stream=s;video.srcObject=s;return video.play();
+    }).then(function(){
+      loading=false;on=true;btn.setAttribute("aria-pressed","true");
+      setHint("等待手势… ✊聚树 🖐星云 🤏抓照");
+      showStatus("手势已开启 · 视频只在本机识别");
+      var busy=false;
+      (function loop(){
+        if(!on)return;
+        rafId=requestAnimationFrame(loop);
+        if(busy||video.readyState<2)return;busy=true;
+        hands.send({image:video}).then(function(){busy=false},function(){busy=false});
+      })();
+    }).catch(function(){
+      loading=false;box.hidden=true;
+      showStatus("手势启动失败：请允许摄像头，或检查网络后重试");
+    });
+  }
+  btn.addEventListener("click",function(){on?stop():start()});
+})();
 })();
 </script>
 </body>
