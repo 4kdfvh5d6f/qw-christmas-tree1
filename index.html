@@ -7798,7 +7798,7 @@ function frame(){
       velY=0;
     }else{
       rotY+=velY;velY*=0.94;
-      if(!reduced&&!paused)rotY+=dt*(0.1+scatter*0.22);
+      if(!reduced&&!paused&&!window.__gestureOn)rotY+=dt*(0.1+scatter*0.22);
     }
     rotX+=velX;velX*=0.9;
     rotX+=(0.04-rotX)*dt*0.35;
@@ -7928,7 +7928,7 @@ if(!reduced){
       window.__gestureRotTarget+=(palmX-lastHandX)*2.2;velY=0;
       camZTarget=clamp(baseCamZ+(0.16-palmSize)*20,baseCamZ-4.2,baseCamZ+4.5);
     }
-    lastHandX=palmX;
+    lastHandX=upCount>=3?palmX:null;
     /* pinch must hold 300ms before grabbing, release closes */
     if(pinch){
       if(!pinchSince)pinchSince=now;
@@ -7958,12 +7958,12 @@ if(!reduced){
     var g=upCount===0?"fist":(upCount>=4?"palm":"");
     if(g!==candidate){candidate=g;candidateSince=now}
     if(g&&now-candidateSince>650&&now-lastSwitch>1400){
-      if(g==="fist"&&scatterTarget>0.5){setScatter(false);lastSwitch=now;setHint("✊ 握拳 · 聚合成树")}
-      else if(g==="palm"&&scatterTarget<0.5){setScatter(true);lastSwitch=now;setHint("🖐 张掌 · 星云散开看照片")}
+      if(g==="fist"&&scatterTarget>0.5){setScatter(false);lastSwitch=now;window.__gestureRotTarget=null;lastHandX=null;velY=0;setHint("✊ 握拳 · 聚合成树")}
+      else if(g==="palm"&&scatterTarget<0.5){setScatter(true);lastSwitch=now;window.__gestureRotTarget=null;lastHandX=null;velY=0;setHint("🖐 张掌 · 星云散开看照片")}
     }
   }
   function stop(){
-    on=false;cancelAnimationFrame(rafId);
+    on=false;window.__gestureOn=false;cancelAnimationFrame(rafId);
     if(stream){stream.getTracks().forEach(function(t){t.stop()});stream=null}
     box.hidden=true;btn.setAttribute("aria-pressed","false");closeViewer();window.__gestureRotTarget=null;
     showStatus("手势控制已关闭");
@@ -7993,7 +7993,7 @@ if(!reduced){
       hands.setOptions({maxNumHands:1,modelComplexity:0,minDetectionConfidence:0.65,minTrackingConfidence:0.55});
       hands.onResults(onResults);
     }).then(function(){
-      loading=false;on=true;btn.setAttribute("aria-pressed","true");
+      loading=false;on=true;window.__gestureOn=true;btn.setAttribute("aria-pressed","true");
       setHint("等待手势… "+HINT);
       showStatus("手势已开启 · 视频只在本机识别");
       var busy=false,lastSend=0;
