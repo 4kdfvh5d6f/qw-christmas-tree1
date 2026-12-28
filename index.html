@@ -7793,10 +7793,15 @@ function frame(){
   starMat.uniforms.uTime.value=elapsed;
 
   if(!dragging){
-    rotY+=velY;velY*=0.94;
+    if(window.__gestureRotTarget!=null){
+      rotY+=(window.__gestureRotTarget-rotY)*Math.min(1,dt*7);
+      velY=0;
+    }else{
+      rotY+=velY;velY*=0.94;
+      if(!reduced&&!paused)rotY+=dt*(0.1+scatter*0.22);
+    }
     rotX+=velX;velX*=0.9;
     rotX+=(0.04-rotX)*dt*0.35;
-    if(!reduced&&!paused)rotY+=dt*(0.1+scatter*0.22);
   }
   treeGroup.rotation.y=rotY;
   treeGroup.rotation.x=rotX;
@@ -7907,7 +7912,7 @@ if(!reduced){
     if(!on)return;
     var now=performance.now();
     var lm=r.multiHandLandmarks&&r.multiHandLandmarks[0];
-    if(!lm){setHint("等待手势… "+HINT);lastHandX=null;candidate="";return}
+    if(!lm){setHint("等待手势… "+HINT);lastHandX=null;candidate="";window.__gestureRotTarget=null;return}
     var ups=[fingerUp(lm,8,6),fingerUp(lm,12,10),fingerUp(lm,16,14),fingerUp(lm,20,18)];
     var upCount=ups.filter(Boolean).length;
     var pinchD=Math.hypot(lm[4].x-lm[8].x,lm[4].y-lm[8].y);
@@ -7915,7 +7920,8 @@ if(!reduced){
     var pinch=pinchD<0.04&&ups[1]&&ups[2];
     var palmX=1-lm[9].x,palmSize=Math.hypot(lm[0].x-lm[9].x,lm[0].y-lm[9].y);
     if(lastHandX!==null&&upCount>=3&&!pinch){
-      rotY+=(palmX-lastHandX)*2.2;velY=0;
+      if(window.__gestureRotTarget==null)window.__gestureRotTarget=rotY;
+      window.__gestureRotTarget+=(palmX-lastHandX)*2.2;velY=0;
       camZTarget=clamp(baseCamZ+(0.16-palmSize)*20,baseCamZ-4.2,baseCamZ+4.5);
     }
     lastHandX=palmX;
@@ -7955,7 +7961,7 @@ if(!reduced){
   function stop(){
     on=false;cancelAnimationFrame(rafId);
     if(stream){stream.getTracks().forEach(function(t){t.stop()});stream=null}
-    box.hidden=true;btn.setAttribute("aria-pressed","false");closeViewer();
+    box.hidden=true;btn.setAttribute("aria-pressed","false");closeViewer();window.__gestureRotTarget=null;
     showStatus("手势控制已关闭");
   }
   function start(){
@@ -7977,7 +7983,7 @@ if(!reduced){
         if(!on)return;
         rafId=requestAnimationFrame(loop);
         var now=performance.now();
-        if(busy||video.readyState<2||now-lastSend<85)return; /* ~12fps, keeps particles smooth */
+        if(busy||video.readyState<2||now-lastSend<55)return; /* ~12fps, keeps particles smooth */
         busy=true;lastSend=now;
         hands.send({image:video}).then(function(){busy=false},function(){busy=false});
       })();
