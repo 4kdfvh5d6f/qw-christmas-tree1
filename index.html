@@ -6402,7 +6402,7 @@ if(!renderer){
 renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));
 renderer.setSize(window.innerWidth,window.innerHeight);
 renderer.toneMapping=THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure=0.94;
+renderer.toneMappingExposure=0.85;
 if(renderer.setClearColor)renderer.setClearColor(0x000000,0);
 stage.appendChild(renderer.domElement);
 if(!glDead&&renderer.domElement.addEventListener){
@@ -6947,7 +6947,7 @@ try{
     composer.addPass(new THREE.RenderPass(scene,camera));
     var bloomRes=isTouch?new THREE.Vector2(window.innerWidth/2,window.innerHeight/2)
                         :new THREE.Vector2(window.innerWidth,window.innerHeight);
-    bloomPass=new THREE.UnrealBloomPass(bloomRes,0.34,0.5,0.62);
+    bloomPass=new THREE.UnrealBloomPass(bloomRes,0.22,0.45,0.72);
     composer.addPass(bloomPass);
     if(THREE.OutputPass)composer.addPass(new THREE.OutputPass());
   }
@@ -6980,9 +6980,9 @@ else if(window.innerWidth<700||(navigator.hardwareConcurrency&&navigator.hardwar
   qualitySel.value="low";
 /* particle budgets per tier; adaptiveScale trims them further if frames run slow */
 var QUALITY={
-  low:{pr:1,tree:0.3,ground:0.3,star:0.45,snow:0.45,ring:0.35,bloom:0.28},
-  medium:{pr:1.5,tree:0.58,ground:0.58,star:0.75,snow:0.75,ring:0.65,bloom:0.33},
-  high:{pr:2,tree:1,ground:1,star:1,snow:1,ring:1,bloom:0.38}
+  low:{pr:1,tree:0.3,ground:0.3,star:0.45,snow:0.45,ring:0.35,bloom:0.15},
+  medium:{pr:1.5,tree:0.58,ground:0.58,star:0.75,snow:0.75,ring:0.65,bloom:0.22},
+  high:{pr:2,tree:1,ground:1,star:1,snow:1,ring:1,bloom:0.28}
 };
 var adaptiveScale=1,adaptiveNoted=false;
 function applyQuality(){
