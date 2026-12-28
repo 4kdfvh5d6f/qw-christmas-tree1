@@ -7894,39 +7894,63 @@ if(!reduced){
   var btn=document.getElementById("gestureBtn"),box=document.getElementById("gestureBox"),
       video=document.getElementById("gestureVideo"),hint=document.getElementById("gestureHint");
   if(!btn||!box||!video)return;
-  var on=false,loading=false,hands=null,stream=null,rafId=0,lastPinch=false,lastGesture="",lastHandX=null;
+  var on=false,loading=false,hands=null,stream=null,rafId=0;
+  var pinchHeld=false,pinchSince=0,lastHandX=null;
+  var candidate="",candidateSince=0,lastSwitch=0;
+  var seqStep=0,seqAt=0,lastCount=-1,countSince=0;
+  var HINT="✊聚树 🖐星云 🤏抓照 👋旋转 · 3→2→1烟花";
   function setHint(t){if(hint)hint.textContent=t}
   function loadScript(src){return new Promise(function(res,rej){
     var s=document.createElement("script");s.src=src;s.onload=res;s.onerror=rej;document.head.appendChild(s);});}
   function fingerUp(lm,tip,pip){return lm[tip].y<lm[pip].y-0.02}
   function onResults(r){
     if(!on)return;
+    var now=performance.now();
     var lm=r.multiHandLandmarks&&r.multiHandLandmarks[0];
-    if(!lm){setHint("等待手势… ✊聚树 🖐星云 🤏抓照");lastHandX=null;return}
+    if(!lm){setHint("等待手势… "+HINT);lastHandX=null;candidate="";return}
     var ups=[fingerUp(lm,8,6),fingerUp(lm,12,10),fingerUp(lm,16,14),fingerUp(lm,20,18)];
     var upCount=ups.filter(Boolean).length;
     var pinchD=Math.hypot(lm[4].x-lm[8].x,lm[4].y-lm[8].y);
-    var pinch=pinchD<0.045;
+    /* pinch only counts when middle+ring stay up, so a fist never opens a photo */
+    var pinch=pinchD<0.04&&ups[1]&&ups[2];
     var palmX=1-lm[9].x,palmSize=Math.hypot(lm[0].x-lm[9].x,lm[0].y-lm[9].y);
     if(lastHandX!==null&&upCount>=3&&!pinch){
-      rotY+=(palmX-lastHandX)*2.4;velY=0;
-      camZTarget=clamp(baseCamZ+(0.16-palmSize)*22,baseCamZ-4.2,baseCamZ+4.5);
+      rotY+=(palmX-lastHandX)*2.2;velY=0;
+      camZTarget=clamp(baseCamZ+(0.16-palmSize)*20,baseCamZ-4.2,baseCamZ+4.5);
     }
     lastHandX=palmX;
-    if(pinch&&!lastPinch){
-      if(cardMeshes.length){
-        var best=0,bz=-1e9,v=new THREE.Vector3();
-        cardMeshes.forEach(function(m,i){m.getWorldPosition(v);if(v.z>bz){bz=v.z;best=i}});
-        openViewer(best);setHint("🤏 捏合 · 查看照片，松手放回");
+    /* pinch must hold 300ms before grabbing, release closes */
+    if(pinch){
+      if(!pinchSince)pinchSince=now;
+      if(!pinchHeld&&now-pinchSince>300){
+        pinchHeld=true;
+        if(cardMeshes.length){
+          var best=0,bz=-1e9,v=new THREE.Vector3();
+          cardMeshes.forEach(function(m,i){m.getWorldPosition(v);if(v.z>bz){bz=v.z;best=i}});
+          openViewer(best);setHint("🤏 捏合 · 查看照片，松手放回");
+        }
       }
-    }else if(!pinch&&lastPinch){
-      closeViewer();setHint("等待手势… ✊聚树 🖐星云 🤏抓照");
+      return;
     }
-    lastPinch=pinch;
-    if(pinch)return;
-    if(upCount===0&&lastGesture!=="fist"){lastGesture="fist";if(scatterTarget>0.5)setScatter(false);setHint("✊ 握拳 · 聚合成树")}
-    else if(upCount>=4&&lastGesture!=="palm"){lastGesture="palm";if(scatterTarget<0.5)setScatter(true);setHint("🖐 张掌 · 星云散开看照片")}
-    else if(upCount>0&&upCount<4)lastGesture="";
+    pinchSince=0;
+    if(pinchHeld){pinchHeld=false;closeViewer();setHint("等待手势… "+HINT)}
+    /* 3 -> 2 -> 1 finger countdown triggers fireworks (reference gesture) */
+    if(upCount!==lastCount){lastCount=upCount;countSince=now}
+    if(now-countSince>350){
+      var want=[3,2,1][seqStep];
+      if(upCount===want){
+        seqStep++;seqAt=now;countSince=now+600;
+        if(seqStep>=3){seqStep=0;setFireworks(true);setHint("🎆 烟花秀！")}
+        else setHint("烟花手势 · 请比 "+[3,2,1][seqStep]);
+      }else if(seqStep>0&&now-seqAt>2600){seqStep=0;setHint("等待手势… "+HINT)}
+    }
+    /* fist / palm must hold 650ms, switches at most every 1.4s: no flicker */
+    var g=upCount===0?"fist":(upCount>=4?"palm":"");
+    if(g!==candidate){candidate=g;candidateSince=now}
+    if(g&&now-candidateSince>650&&now-lastSwitch>1400){
+      if(g==="fist"&&scatterTarget>0.5){setScatter(false);lastSwitch=now;setHint("✊ 握拳 · 聚合成树")}
+      else if(g==="palm"&&scatterTarget<0.5){setScatter(true);lastSwitch=now;setHint("🖐 张掌 · 星云散开看照片")}
+    }
   }
   function stop(){
     on=false;cancelAnimationFrame(rafId);
@@ -7939,20 +7963,22 @@ if(!reduced){
     var base="https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/";
     loadScript(base+"hands.js").then(function(){
       hands=new Hands({locateFile:function(f){return base+f}});
-      hands.setOptions({maxNumHands:1,modelComplexity:0,minDetectionConfidence:0.6,minTrackingConfidence:0.5});
+      hands.setOptions({maxNumHands:1,modelComplexity:0,minDetectionConfidence:0.65,minTrackingConfidence:0.55});
       hands.onResults(onResults);
-      return navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:480,height:360},audio:false});
+      return navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:320,height:240},audio:false});
     }).then(function(s){
       stream=s;video.srcObject=s;return video.play();
     }).then(function(){
       loading=false;on=true;btn.setAttribute("aria-pressed","true");
-      setHint("等待手势… ✊聚树 🖐星云 🤏抓照");
+      setHint("等待手势… "+HINT);
       showStatus("手势已开启 · 视频只在本机识别");
-      var busy=false;
+      var busy=false,lastSend=0;
       (function loop(){
         if(!on)return;
         rafId=requestAnimationFrame(loop);
-        if(busy||video.readyState<2)return;busy=true;
+        var now=performance.now();
+        if(busy||video.readyState<2||now-lastSend<85)return; /* ~12fps, keeps particles smooth */
+        busy=true;lastSend=now;
         hands.send({image:video}).then(function(){busy=false},function(){busy=false});
       })();
     }).catch(function(){
