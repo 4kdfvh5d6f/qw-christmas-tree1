@@ -5627,7 +5627,7 @@ function standalone(){
   var view=start(S);
   setTimeout(function(){showStatus("当前浏览器不支持 3D，已切换为兼容模式")},700);
 
-  var DEFAULT_BLESSING={to:"TO: QW",lines:["祝你和e宝","生日快乐呀"]};
+  var DEFAULT_BLESSING={to:"TO: QW",lines:["祝你和e宝","圣诞快乐呀"]};
   var blessing=(saved.blessing&&saved.blessing.to&&
       Array.isArray(saved.blessing.lines)&&saved.blessing.lines.length)
     ?{to:String(saved.blessing.to).slice(0,24),
@@ -6990,10 +6990,10 @@ qualitySel.addEventListener("change",function(){
 applyQuality();
 
 /* ================= letter typewriter ================= */
-var DEFAULT_BLESSING={to:"TO: QW",lines:["祝你和e宝","生日快乐呀"]};
+var DEFAULT_BLESSING={to:"TO: QW",lines:["祝你和e宝","圣诞快乐呀"]};
 var blessing=(savedSettings.blessing&&savedSettings.blessing.to&&
     Array.isArray(savedSettings.blessing.lines)&&savedSettings.blessing.lines.length&&
-    savedSettings.blessing.lines.join("").indexOf("愿这个冬天")<0)
+    savedSettings.blessing.lines.join("").indexOf("愿这个冬天")<0&&savedSettings.blessing.lines.join("").indexOf("生日快乐")<0)
   ?{to:String(savedSettings.blessing.to).slice(0,24),
     lines:savedSettings.blessing.lines.slice(0,5).map(function(x){return String(x)})}
   :{to:DEFAULT_BLESSING.to,lines:DEFAULT_BLESSING.lines.slice()};
