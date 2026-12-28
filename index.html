@@ -7906,7 +7906,11 @@ if(!reduced){
   var HINT="✊聚树 🖐星云 🤏抓照 👋旋转 · 3→2→1烟花";
   function setHint(t){if(hint)hint.textContent=t}
   function loadScript(src){return new Promise(function(res,rej){
-    var s=document.createElement("script");s.src=src;s.onload=res;s.onerror=rej;document.head.appendChild(s);});}
+    var s=document.createElement("script");s.src=src;
+    var t=setTimeout(function(){rej(new Error("timeout"))},9000);
+    s.onload=function(){clearTimeout(t);res()};
+    s.onerror=function(){clearTimeout(t);rej(new Error("load"))};
+    document.head.appendChild(s);});}
   function fingerUp(lm,tip,pip){return lm[tip].y<lm[pip].y-0.02}
   function onResults(r){
     if(!on)return;
@@ -7965,7 +7969,12 @@ if(!reduced){
     showStatus("手势控制已关闭");
   }
   function start(){
-    if(loading)return;loading=true;box.hidden=false;setHint("初始化手势引擎…");
+    if(loading)return;
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+      showStatus("这个浏览器不允许网页用摄像头（微信内置浏览器常见），请复制链接到 Safari/Chrome 打开");
+      return;
+    }
+    loading=true;box.hidden=false;setHint("初始化手势引擎…");showStatus("正在启动手势，稍等几秒…");
     var bases=["https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/",
                "https://unpkg.com/@mediapipe/hands@0.4.1675469240/",
                "https://fastly.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/"];
